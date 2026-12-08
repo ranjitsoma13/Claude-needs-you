@@ -58,16 +58,7 @@ Long requests page through 5 lines at a time, with little dots in the corner.
 The screen turns itself off after 10 minutes of "Your turn!", because OLEDs
 remember things they stare at too long (burn-in), and so would you.
 
-**Wiring** (Pico unplugged, please):
-
-| Display | Pico pin |
-|---|---|
-| GND | pin 38 (GND) |
-| VCC | pin 36 (3V3 OUT), *not* the 5V pins! |
-| SDA | pin 6 (GP4) |
-| SCL | pin 7 (GP5) |
-
-Then install the driver: `mpremote mip install ssd1306`. Tested with a
+Wire it up as shown in [🔌 Wiring](#-wiring), then install the driver: `mpremote mip install ssd1306`. Tested with a
 128×64 SSD1306 screen at I²C address `0x3C`. No screen? No problem: the LED
 works on its own.
 
@@ -94,12 +85,72 @@ For `a`, the script tacks on a short description, like `aRun: npm test`.
 `pico/main.py` listens for those lines and blinks the onboard LED (and draws the screen) to match.
 That's it. That's the whole trick. No cloud, no app, no account. Just one letter and an LED.
 
-## 🛒 Shopping list
+## 🛒 Hardware
 
-- 1× Raspberry Pi Pico (the plain one, ~$4)
-- 1× micro-USB cable that does **data**, not just charging (we've all been there)
-- *Optional:* 1× 0.96" 128×64 I²C OLED (SSD1306, ~$3) and 4 jumper wires
-- 0× soldering irons. Zero!
+| Qty | Part | Notes | ~Cost |
+|---|---|---|---|
+| 1 | **Raspberry Pi Pico** (RP2040) | The plain one. Get a **Pico H** (headers already soldered) if you hate soldering | $4–5 |
+| 1 | **Micro-USB cable** | Must carry **data**, not just charge. We've all been there. | $2 |
+| 1 | *Optional:* **0.96" I²C OLED, 128×64** | 4 pins: GND, VCC, SCL, SDA. Usually an SSD1306 chip at address `0x3C`. Often sold with no part number, and that's fine. | $3 |
+| 4 | *Optional:* **Female-to-female jumper wires** | For the OLED. Female-to-male if your Pico goes in a breadboard. | $1 |
+
+**Total:** about $4 for the light alone, about $10 with the screen. Soldering
+irons required: zero (with a Pico H or a Pico that already has header pins).
+
+## 🔌 Wiring
+
+**LED only:** nothing to wire! The LED is built into the Pico. Just plug in
+the USB cable. Done. Go get a snack.
+
+**With the screen** (unplug the Pico first, please). Four wires, all near the
+USB end of the board. The pin numbers count all 40 pins: 1–20 down the left
+side, then 21–40 back *up* the right side.
+
+```
+                        ┌───[ USB ]───┐
+         GP0   pin 1  ● │             │ ● pin 40  VBUS   ✗ 5V, don't!
+         GP1   pin 2  ● │             │ ● pin 39  VSYS   ✗
+         GND   pin 3  ● │             │ ● pin 38  GND    ◀──────── GND ─┐
+         GP2   pin 4  ● │             │ ● pin 37  3V3_EN ✗              │
+         GP3   pin 5  ● │  Raspberry  │ ● pin 36  3V3    ◀── VCC ─┐   │
+  ┌───▶  GP4   pin 6  ● │     Pi      │ ● pin 35  ADC_VREF        │   │
+  │ ┌─▶  GP5   pin 7  ● │    Pico     │ ● ...                     │   │
+  │ │    GND   pin 8  ● │             │                           │   │
+  │ │                   │   (LED on   │                           │   │
+  │ │                   │   GPIO25)   │                           │   │
+  │ │                   └─────────────┘                           │   │
+  │ │                                                             │   │
+  │ │          ┌──────────────────────────┐                       │   │
+  │ │          │  GND   VCC   SCL   SDA   │                       │   │
+  │ │          │   ●     ●     ●     ●    │                       │   │
+  │ │          │  ┌────────────────────┐  │                       │   │
+  │ │          │  │  CLAUDE NEEDS YOU  │  │   0.96" OLED          │   │
+  │ │          │  │  Run: npm test     │  │   128×64 SSD1306      │   │
+  │ │          │  └────────────────────┘  │                       │   │
+  │ │          └───┼─────┼─────┼─────┼────┘                       │   │
+  │ │              │     │     │     │                            │   │
+  │ │              │     └─────┼─────┼────────────────────────────┘   │
+  │ │              └───────────┼─────┼────────────────────────────────┘
+  │ └──────────────────────────┘     │
+  └──────────────────────────────────┘
+```
+
+| OLED pin | Wire to Pico | Pin # | Heads up |
+|---|---|---|---|
+| **GND** | GND | 38 | Any GND pin works (3, 8, 13, 18, 23, 28, 33, 38) |
+| **VCC** | 3V3 (OUT) | 36 | **Not** pin 40 (VBUS) or 39 (VSYS): that's 5V. And not pin 37 either: grounding it switches the Pico off. |
+| **SCL** | GP5 | 7 | I²C0 clock |
+| **SDA** | GP4 | 6 | I²C0 data |
+
+Double-check VCC and GND before plugging in: swapping them is the one way to
+turn your screen into a very small coaster. The pin names are also printed on
+the back of the Pico if you want a second opinion.
+
+**Did it work?** After setup, this should print `found: ['0x3c']`:
+```bash
+mpremote exec "from machine import I2C, Pin; print('found:', [hex(a) for a in I2C(0, sda=Pin(4), scl=Pin(5)).scan()])"
+```
+`found: []` means a loose wire, or SDA/SCL swapped.
 
 ## 🔧 Setup (Linux, ~10 minutes)
 
