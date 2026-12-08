@@ -21,6 +21,34 @@ is up to.
 
 It's like a lighthouse, but for agents. Or a pager, but from 1997. In a good way.
 
+## 📺 Optional: the tiny screen
+
+Got one of those little 4-pin OLED displays (GND, VCC, SCL, SDA) lying around
+with no manual? Plug it in and the light learns to talk:
+
+| State | Screen says |
+|---|---|
+| 🐢 Working | **Working** + a ticking timer |
+| ⚡ Needs you | **CLAUDE NEEDS YOU!** flashing black and white. Subtle it is not. |
+| 🟢 Done | **Your turn!** + how long Claude took |
+| ⚫ Off | Screen goes dark |
+
+The screen turns itself off after 10 minutes of "Your turn!", because OLEDs
+remember things they stare at too long (burn-in), and so would you.
+
+**Wiring** (Pico unplugged, please):
+
+| Display | Pico pin |
+|---|---|
+| GND | pin 38 (GND) |
+| VCC | pin 36 (3V3 OUT), *not* the 5V pins! |
+| SDA | pin 6 (GP4) |
+| SCL | pin 7 (GP5) |
+
+Then install the driver: `mpremote mip install ssd1306`. Tested with a
+128×64 SSD1306 screen at I²C address `0x3C`. No screen? No problem: the LED
+works on its own.
+
 ## 🧠 How it works (the 10-second version)
 
 ```
@@ -47,6 +75,7 @@ That's it. That's the whole trick. No cloud, no app, no account. Just one letter
 
 - 1× Raspberry Pi Pico (the plain one, ~$4)
 - 1× micro-USB cable that does **data**, not just charging (we've all been there)
+- *Optional:* 1× 0.96" 128×64 I²C OLED (SSD1306, ~$3) and 4 jumper wires
 - 0× soldering irons. Zero!
 
 ## 🔧 Setup (Linux, ~10 minutes)
@@ -104,7 +133,7 @@ urgency*, or put a button on it that... no wait, don't let it click
 
 - 🌈 RGB LED: green = done, yellow = working, red = needs you
 - 🔊 A tiny buzzer for when you *really* wandered off
-- 🖥️ A small OLED that shows *what* Claude is asking
+- ✅ ~~A small OLED~~ Done! Next: show *what* Claude is asking
 
 ---
 
