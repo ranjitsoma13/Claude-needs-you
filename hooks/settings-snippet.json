@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/claude-light.sh w", "timeout": 3 }] }],
+    "PostToolUse":      [{ "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/claude-light.sh w", "timeout": 3 }] }],
+    "Notification":     [{ "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/claude-light.sh a", "timeout": 3 }] }],
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/claude-light.sh d", "timeout": 3 }] }],
+    "SessionEnd":       [{ "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/claude-light.sh o", "timeout": 3 }] }]
+  }
+}
