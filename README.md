@@ -29,9 +29,31 @@ with no manual? Plug it in and the light learns to talk:
 | State | Screen says |
 |---|---|
 | 🐢 Working | **Working** + a ticking timer |
-| ⚡ Needs you | **CLAUDE NEEDS YOU!** flashing black and white. Subtle it is not. |
+| ⚡ Needs you | **CLAUDE NEEDS YOU** flashing, plus *what* it's asking (see below) |
 | 🟢 Done | **Your turn!** + how long Claude took |
 | ⚫ Off | Screen goes dark |
+
+When Claude asks for permission, the screen tells you exactly what for, so
+you can decide whether to sprint back to your desk or finish your sandwich:
+
+```
+┌────────────────┐
+│CLAUDE NEEDS YOU│  ← flashes
+│Run: npm test   │
+│                │
+└────────────────┘
+```
+
+| Claude wants to... | Screen shows |
+|---|---|
+| Run a command | `Run: npm test` |
+| Edit a file | `Edit: main.py` |
+| Fetch a page | `Fetch: docs.python.org/...` |
+| Ask you a question | `Q: Which board do you have?` |
+| Use some other tool | `Use: <tool name>` |
+| Just... wait for you | `Waiting for your reply` |
+
+Long requests page through 5 lines at a time, with little dots in the corner.
 
 The screen turns itself off after 10 minutes of "Your turn!", because OLEDs
 remember things they stare at too long (burn-in), and so would you.
@@ -57,8 +79,8 @@ works on its own.
 ```
 
 Claude Code [hooks](https://docs.claude.com/en/docs/claude-code/hooks) fire
-when things happen: you send a prompt, a tool finishes, Claude needs permission,
-Claude stops. Each hook runs `hooks/claude-light.sh`, which whispers a
+when things happen: you send a prompt, a tool finishes, Claude needs permission
+(`PermissionRequest`, which also says *what* it wants to do), Claude stops. Each hook runs `hooks/claude-light.sh`, which whispers a
 single letter down the USB cable:
 
 | Letter | Means |
@@ -68,7 +90,8 @@ single letter down the USB cable:
 | `d` | done |
 | `o` | off |
 
-`pico/main.py` listens for those letters and blinks the onboard LED to match.
+For `a`, the script tacks on a short description, like `aRun: npm test`.
+`pico/main.py` listens for those lines and blinks the onboard LED (and draws the screen) to match.
 That's it. That's the whole trick. No cloud, no app, no account. Just one letter and an LED.
 
 ## 🛒 Shopping list
@@ -133,7 +156,9 @@ urgency*, or put a button on it that... no wait, don't let it click
 
 - 🌈 RGB LED: green = done, yellow = working, red = needs you
 - 🔊 A tiny buzzer for when you *really* wandered off
-- ✅ ~~A small OLED~~ Done! Next: show *what* Claude is asking
+- ✅ ~~A small OLED~~ Done!
+- ✅ ~~Show *what* Claude is asking~~ Done!
+- 👆 A button to say "I saw it" and quiet the flashing
 
 ---
 

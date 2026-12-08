@@ -5,6 +5,8 @@
 #   a = needs you      -> fast blink,  flashing "CLAUDE NEEDS YOU!"
 #   d = done           -> solid on,    "Your turn!" + how long it took
 #   o = off            -> LED off, screen off
+# Each command is one line. After "a" may come what Claude is asking,
+# e.g. "aRun: npm test", which the screen shows under a flashing header.
 import sys, select, time, framebuf
 from machine import Pin, I2C
 
@@ -22,6 +24,8 @@ except Exception:
 # (on_ms, off_ms) for each state; None means steady
 PATTERNS = {"w": (600, 600), "a": (100, 100), "d": None, "o": None}
 SCREEN_SLEEP_MS = 10 * 60 * 1000   # turn the screen off after 10 min of "your turn" (OLED burn-in)
+PAGE_MS = 3000                     # long requests scroll a page at a time
+LINES = 5                          # text lines under the header (16 chars each)
 
 
 def big(s, y, scale=2):
@@ -40,15 +44,57 @@ def small(s, y):
     oled.text(s, (128 - len(s) * 8) // 2, y)
 
 
+def wrap(s, width=16):
+    """Word-wrap s into lines of at most width chars."""
+    lines, cur = [], ""
+    for word in s.split(" "):
+        while len(word) > width:                  # chop very long words (paths, URLs)
+            if cur:
+                lines.append(cur); cur = ""
+            lines.append(word[:width]); word = word[width:]
+        if not cur:
+            cur = word
+        elif len(cur) + 1 + len(word) <= width:
+            cur += " " + word
+        else:
+            lines.append(cur); cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def pages(lines):
+    return (len(lines) + LINES - 1) // LINES
+
+
+def draw_ask(lines, page, flash):
+    """Flashing header bar + one page of what Claude is asking."""
+    oled.fill(0)
+    oled.fill_rect(0, 0, 128, 10, 0 if flash else 1)
+    oled.text("CLAUDE NEEDS YOU", 0, 1, 1 if flash else 0)
+    for i, line in enumerate(lines[page * LINES:(page + 1) * LINES]):
+        oled.text(line, 0, 14 + i * 10)
+    n = pages(lines)
+    if n > 1:                                     # page dots, bottom right
+        for i in range(n):
+            x = 126 - (n - 1 - i) * 4
+            oled.fill_rect(x, 62, 2, 2, 1) if i == page else oled.pixel(x, 63, 1)
+    oled.show()
+
+
 def mmss(ms):
     s = ms // 1000
     return "%d:%02d" % (s // 60, s % 60)
 
 
-def draw(mode, now, work_start, took):
+def draw(mode, now, work_start, took, ask=None):
     if not oled:
         return
     oled.invert(0)
+    if mode == "a" and ask:
+        oled.poweron()
+        draw_ask(ask, 0, False)
+        return
     oled.fill(0)
     if mode == "o":
         oled.show()
@@ -80,6 +126,9 @@ work_start = time.ticks_ms()
 took = None
 last_blink = last_draw = time.ticks_ms()
 flash = False
+ask = None       # wrapped lines of what Claude is asking
+page = 0
+last_page = time.ticks_ms()
 
 # Startup: two quick flashes and a hello on the screen
 draw("boot", 0, 0, None)
@@ -90,18 +139,22 @@ while True:
     now = time.ticks_ms()
 
     if poll.poll(20):
-        c = sys.stdin.read(1)
-        if c in PATTERNS and c != mode:
+        line = sys.stdin.readline().strip()
+        c, text = line[:1], line[1:].strip()
+        new_ask = wrap(text) if (c == "a" and text) else None
+        if c in PATTERNS and (c != mode or new_ask != ask):
             # Start the timer when work begins; keep it running through "needs you"
             if c == "w" and mode in ("o", "d"):
                 work_start = now
             if c == "d" and mode in ("w", "a"):
                 took = time.ticks_diff(now, work_start)
             mode = c
+            ask = new_ask
+            page = 0
             led.value(0 if mode == "o" else 1)
-            last_blink = last_draw = now
+            last_blink = last_draw = last_page = now
             flash = False
-            draw(mode, now, work_start, took)
+            draw(mode, now, work_start, took, ask)
 
     # LED blink pattern
     p = PATTERNS[mode]
@@ -115,9 +168,15 @@ while True:
         if mode == "w" and since >= 1000:          # tick the timer
             draw(mode, now, work_start, took)
             last_draw = now
-        elif mode == "a" and since >= 400:         # flash black/white
+        elif mode == "a" and since >= 400:         # flash
             flash = not flash
-            oled.invert(flash)
+            if ask:                                # just the header, so the text stays readable
+                if time.ticks_diff(now, last_page) >= PAGE_MS:
+                    page = (page + 1) % pages(ask)
+                    last_page = now
+                draw_ask(ask, page, flash)
+            else:                                  # no details: flash the whole screen
+                oled.invert(flash)
             last_draw = now
         elif mode == "d" and since >= SCREEN_SLEEP_MS:
             oled.poweroff()
